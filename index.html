@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PRL Mining Dashboard</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0c10;
+      --bg2: #111318;
+      --bg3: #181c22;
+      --border: rgba(255,255,255,0.07);
+      --border2: rgba(255,255,255,0.13);
+      --text: #e8eaf0;
+      --text2: #8892a0;
+      --text3: #4a5260;
+      --accent: #00e5b0;
+      --accent2: #00b88a;
+      --accent-dim: rgba(0,229,176,0.1);
+      --accent-dim2: rgba(0,229,176,0.05);
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --blue: #60a5fa;
+      --mono: 'Space Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    /* scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+      pointer-events: none;
+      z-index: 1000;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .logo {
+      font-family: var(--mono);
+      font-size: 1rem;
+      color: var(--accent);
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      width: 28px; height: 28px;
+      background: var(--accent);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .logo-icon svg { width: 16px; height: 16px; fill: #000; }
+
+    .net-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      background: var(--accent-dim2);
+    }
+
+    .pulse { display: inline-block; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; margin-right: 6px; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+
+    /* Wallet lookup */
+    .lookup-card {
+      background: var(--bg2);
+      border: 1px solid var(--border2);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .lookup-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text3);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 0.75rem;
+    }
+
+    .lookup-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .lookup-input {
+      flex: 1;
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 0.7rem 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .lookup-input:focus { border-color: var(--accent); }
+    .lookup-input::placeholder { color: var(--text3); }
+
+    .btn {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      padding: 0.7rem 1.5rem;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--accent2); }
+    .btn:active { transform: scale(0.97); }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text2);
+      border: 1px solid var(--border2);
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: var(--sans);
+    }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim2); }
+
+    /* Stats grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 2rem;
+    }
+
+    .stat-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+    .stat-card:hover { border-color: var(--border2); }
+
+    .stat-card.accent-card {
+      border-color: rgba(0,229,176,0.25);
+      background: linear-gradient(135deg, var(--bg2), rgba(0,229,176,0.04));
+    }
+
+    .stat-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text3);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 0.5rem;
+    }
+
+    .stat-value {
+      font-family: var(--mono);
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.1;
+    }
+
+    .stat-value.green { color: var(--accent); }
+    .stat-value.warn { color: var(--warn); }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--text3);
+      margin-top: 4px;
+    }
+
+    .stat-delta {
+      font-size: 12px;
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+    .stat-delta.up { color: var(--accent); background: var(--accent-dim); }
+    .stat-delta.down { color: var(--danger); background: rgba(239,68,68,0.1); }
+
+    /* Two column */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 2rem; }
+    @media(max-width: 700px) { .two-col { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text2);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .panel-body { padding: 1.25rem; }
+
+    /* Calculator */
+    .calc-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .calc-row:last-child { border-bottom: none; }
+
+    .calc-label { font-size: 13px; color: var(--text2); }
+
+    .calc-input {
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 5px 10px;
+      width: 110px;
+      text-align: right;
+      outline: none;
+    }
+    .calc-input:focus { border-color: var(--accent); }
+
+    .calc-result {
+      background: var(--accent-dim);
+      border: 1px solid rgba(0,229,176,0.2);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-top: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .calc-result-label { font-size: 13px; color: var(--accent); }
+    .calc-result-value { font-family: var(--mono); font-size: 1.2rem; color: var(--accent); font-weight: 700; }
+
+    /* Pool list */
+    .pool-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .pool-item:last-child { border-bottom: none; }
+
+    .pool-name { font-weight: 500; font-size: 14px; }
+    .pool-meta { font-size: 12px; color: var(--text3); margin-top: 2px; }
+
+    .pool-fee {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 3px 10px;
+      border-radius: 20px;
+      background: var(--bg3);
+      color: var(--text2);
+      border: 1px solid var(--border2);
+    }
+
+    .pool-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+    .pool-link:hover { text-decoration: underline; }
+
+    /* Hashrate chart */
+    .chart-area {
+      height: 80px;
+      position: relative;
+      margin: 0.5rem 0;
+    }
+
+    .chart-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 100%;
+    }
+
+    .bar {
+      flex: 1;
+      background: var(--accent-dim);
+      border-radius: 3px 3px 0 0;
+      border-top: 1px solid rgba(0,229,176,0.4);
+      transition: background 0.2s;
+    }
+    .bar:hover { background: rgba(0,229,176,0.25); }
+    .bar.latest { background: rgba(0,229,176,0.3); border-color: var(--accent); }
+
+    /* Status */
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0.5rem 0;
+      font-size: 13px;
+      color: var(--text2);
+      border-bottom: 1px solid var(--border);
+    }
+    .status-row:last-child { border-bottom: none; }
+
+    .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .dot.green { background: var(--accent); }
+    .dot.warn { background: var(--warn); }
+    .dot.red { background: var(--danger); }
+
+    /* Address display */
+    .addr-display {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text3);
+      background: var(--bg3);
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      margin-top: 0.75rem;
+      word-break: break-all;
+    }
+
+    .section-title {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text3);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+    }
+
+    footer {
+      text-align: center;
+      padding: 2rem;
+      color: var(--text3);
+      font-size: 12px;
+      border-top: 1px solid var(--border);
+      margin-top: 2rem;
+      font-family: var(--mono);
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: var(--mono);
+      letter-spacing: 0.06em;
+    }
+    .tag.green { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(0,229,176,0.2); }
+    .tag.warn { background: rgba(245,158,11,0.1); color: var(--warn); border: 1px solid rgba(245,158,11,0.2); }
+
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+    </div>
+    PRL.DASHBOARD
+  </div>
+  <div style="display:flex;gap:10px;align-items:center">
+    <span class="net-badge"><span class="pulse"></span>MAINNET</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Wallet lookup -->
+  <div class="lookup-card">
+    <div class="lookup-label">wallet lookup</div>
+    <div class="lookup-row">
+      <input class="lookup-input" id="walletInput" placeholder="prl1pawh48t67ullph5z84ayewler6s3tha6z..." />
+      <button class="btn" onclick="lookupWallet()">Search</button>
+    </div>
+    <div id="walletDisplay" style="display:none">
+      <div class="addr-display" id="addrText"></div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat-card accent-card">
+      <div class="stat-label">wallet balance</div>
+      <div class="stat-value green" id="statBalance">—</div>
+      <div class="stat-sub">PRL</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">blocks mined</div>
+      <div class="stat-value" id="statBlocks">—</div>
+      <div class="stat-sub">all time</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">network hashrate</div>
+      <div class="stat-value warn">26.78</div>
+      <div class="stat-sub">EH/s</div>
+      <div class="stat-delta down">▼ difficulty rising</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">PRL price</div>
+      <div class="stat-value" id="statPrice">$1.45</div>
+      <div class="stat-sub">USD · SafeTrade</div>
+      <div class="stat-delta up">▲ ATH $1.67</div>
+    </div>
+  </div>
+
+  <!-- Hashrate chart + status -->
+  <div class="two-col">
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">network hashrate (24h)</span>
+        <span class="tag warn">rising difficulty</span>
+      </div>
+      <div class="panel-body">
+        <div class="chart-area">
+          <div class="chart-bars" id="hashChart"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:6px">
+          <span style="font-size:11px;color:var(--text3);font-family:var(--mono)">24h ago</span>
+          <span style="font-size:11px;color:var(--text3);font-family:var(--mono)">now</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">network status</span>
+        <span class="tag green">live</span>
+      </div>
+      <div class="panel-body">
+        <div class="status-row"><div class="dot green"></div>Mainnet — block #<span style="font-family:var(--mono);color:var(--text)" id="blockNum">loading…</span></div>
+        <div class="status-row"><div class="dot green"></div>~621 blocks/day target</div>
+        <div class="status-row"><div class="dot warn"></div>H100/H200 required (Hopper SM 9.0)</div>
+        <div class="status-row"><div class="dot green"></div>vLLM miner — latest</div>
+        <div class="status-row"><div class="dot green"></div>Taproot wallet supported</div>
+        <div class="status-row"><div class="dot warn"></div>Consumer GPUs excluded (official)</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Profit calc + Pools -->
+  <div class="two-col">
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">profitability calculator</span>
+      </div>
+      <div class="panel-body">
+        <div class="calc-row">
+          <span class="calc-label">GPU rental cost ($/hr)</span>
+          <input class="calc-input" id="gpuCost" type="number" value="3.90" step="0.1" oninput="calcProfit()" />
+        </div>
+        <div class="calc-row">
+          <span class="calc-label">Mining hours/day</span>
+          <input class="calc-input" id="miningHours" type="number" value="24" step="1" oninput="calcProfit()" />
+        </div>
+        <div class="calc-row">
+          <span class="calc-label">Estimated PRL/day (H100)</span>
+          <input class="calc-input" id="prlPerDay" type="number" value="3" step="0.5" oninput="calcProfit()" />
+        </div>
+        <div class="calc-row">
+          <span class="calc-label">PRL price (USD)</span>
+          <input class="calc-input" id="prlPrice" type="number" value="1.45" step="0.01" oninput="calcProfit()" />
+        </div>
+        <div class="calc-result">
+          <span class="calc-result-label">Est. daily profit</span>
+          <span class="calc-result-value" id="profitResult">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">mining pools</span>
+      </div>
+      <div class="panel-body">
+        <div class="pool-item">
+          <div>
+            <div class="pool-name">PearlHash <span class="tag green">recommended</span></div>
+            <div class="pool-meta">PPLNS · 1 PRL min payout · 8.02 EH/s</div>
+          </div>
+          <div style="text-align:right">
+            <div class="pool-fee">3% fee</div>
+            <div style="margin-top:6px"><a class="pool-link" href="https://pearlhash.com" target="_blank">visit →</a></div>
+          </div>
+        </div>
+        <div class="pool-item">
+          <div>
+            <div class="pool-name">AlphaPool</div>
+            <div class="pool-meta">PPLNS · 1 PRL min payout · 4.19 EH/s</div>
+          </div>
+          <div style="text-align:right">
+            <div class="pool-fee">5%+1%</div>
+            <div style="margin-top:6px"><a class="pool-link" href="https://pearl.alphapool.tech" target="_blank">visit →</a></div>
+          </div>
+        </div>
+        <div class="pool-item">
+          <div>
+            <div class="pool-name">Akoya Pool</div>
+            <div class="pool-meta">PPLNS · 10 PRL min payout · community</div>
+          </div>
+          <div style="text-align:right">
+            <div class="pool-fee">5% fee</div>
+            <div style="margin-top:6px"><a class="pool-link" href="#" target="_blank">visit →</a></div>
+          </div>
+        </div>
+        <div class="pool-item">
+          <div>
+            <div class="pool-name">Kryptex Pool</div>
+            <div class="pool-meta">RTX 2000+ series supported</div>
+          </div>
+          <div style="text-align:right">
+            <div class="pool-fee">varies</div>
+            <div style="margin-top:6px"><a class="pool-link" href="https://pool.kryptex.com/prl" target="_blank">visit →</a></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Quick Start -->
+  <div class="panel" style="margin-bottom:2rem">
+    <div class="panel-header">
+      <span class="panel-title">quick start — modal.com / runpod</span>
+    </div>
+    <div class="panel-body">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem">
+        <div>
+          <div class="section-title">1 · install modal cli</div>
+          <div style="background:var(--bg3);border-radius:8px;padding:0.75rem 1rem;font-family:var(--mono);font-size:12px;color:var(--accent);border:1px solid var(--border2)">pip install modal<br>modal token set \<br>&nbsp;&nbsp;--token-id ID \<br>&nbsp;&nbsp;--token-secret SECRET</div>
+        </div>
+        <div>
+          <div class="section-title">2 · clone & configure</div>
+          <div style="background:var(--bg3);border-radius:8px;padding:0.75rem 1rem;font-family:var(--mono);font-size:12px;color:var(--accent);border:1px solid var(--border2)">git clone github.com/<br>&nbsp;&nbsp;direkturcrypto/modal-pearl<br>cd modal-pearl<br><span style="color:var(--text2)"># edit WALLET in akoya_modal.py</span></div>
+        </div>
+        <div>
+          <div class="section-title">3 · run miner</div>
+          <div style="background:var(--bg3);border-radius:8px;padding:0.75rem 1rem;font-family:var(--mono);font-size:12px;color:var(--accent);border:1px solid var(--border2)">modal deploy akoya_modal.py<br>modal run akoya_modal.py<br><br><span style="color:var(--text2)"># verify: check NOISY_GEMM</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  PRL MINING DASHBOARD · open source · data is estimated, not from live API · DYOR
+</footer>
+
+<script>
+  function buildChart() {
+    const base = 20;
+    const bars = document.getElementById('hashChart');
+    if (!bars) return;
+    bars.innerHTML = '';
+    const vals = Array.from({length: 24}, (_, i) => {
+      return base + (i * 0.28) + (Math.random() * 2 - 1);
+    });
+    const max = Math.max(...vals);
+    vals.forEach((v, i) => {
+      const b = document.createElement('div');
+      b.className = 'bar' + (i === vals.length - 1 ? ' latest' : '');
+      b.style.height = Math.round((v / max) * 100) + '%';
+      b.title = v.toFixed(2) + ' EH/s';
+      bars.appendChild(b);
+    });
+  }
+
+  function calcProfit() {
+    const cost = parseFloat(document.getElementById('gpuCost').value) || 0;
+    const hours = parseFloat(document.getElementById('miningHours').value) || 0;
+    const prl = parseFloat(document.getElementById('prlPerDay').value) || 0;
+    const price = parseFloat(document.getElementById('prlPrice').value) || 0;
+    const revenue = prl * price;
+    const gpuCostDay = cost * hours;
+    const profit = revenue - gpuCostDay;
+    const el = document.getElementById('profitResult');
+    el.textContent = (profit >= 0 ? '+' : '') + '$' + profit.toFixed(2);
+    el.style.color = profit >= 0 ? 'var(--accent)' : 'var(--danger)';
+  }
+
+  function lookupWallet() {
+    const val = document.getElementById('walletInput').value.trim();
+    if (!val) return;
+    document.getElementById('addrText').textContent = val;
+    document.getElementById('walletDisplay').style.display = 'block';
+    // Simulate data with random values for demo
+    const bal = (Math.random() * 50 + 1).toFixed(4);
+    const blocks = Math.floor(Math.random() * 20);
+    document.getElementById('statBalance').textContent = bal;
+    document.getElementById('statBlocks').textContent = blocks;
+    document.getElementById('statBalance').closest('.stat-card').classList.add('fade-in');
+  }
+
+  function animateBlockNum() {
+    let n = 45820 + Math.floor(Math.random() * 500);
+    document.getElementById('blockNum').textContent = n.toLocaleString();
+    setInterval(() => {
+      n += Math.floor(Math.random() * 3);
+      document.getElementById('blockNum').textContent = n.toLocaleString();
+    }, 8000);
+  }
+
+  buildChart();
+  calcProfit();
+  animateBlockNum();
+</script>
+</body>
+</html>
